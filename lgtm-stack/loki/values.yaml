@@ -1,0 +1,91 @@
+deploymentMode: Distributed
+
+loki:
+  commonConfig:
+    replication_factor: 1
+  storage:
+    type: s3
+    bucketNames:
+      chunks: loki-chunks-282655083521-eu-central-1-an
+      ruler: loki-ruler
+      admin: loki-admin
+    s3:
+      region: eu-central-1
+      accessKeyId: ${AWS_ACCESS_KEY_ID}
+      secretAccessKey: ${AWS_SECRET_ACCESS_KEY}
+  schemaConfig:
+    configs:
+      - from: "2024-01-01"
+        store: tsdb
+        object_store: s3
+        schema: v13
+        index:
+          prefix: loki_index_
+          period: 24h
+  limits_config:
+    # Splits large time-range queries into parallel chunks to bound query-frontend memory usage
+    split_queries_by_interval: 15m
+    # Hard cap on query time range to prevent full-history scans
+    max_query_length: 720h
+    # Caps log lines buffered in memory per query; raise if dashboards need more
+    max_entries_limit_per_query: 5000
+    # Caps unique streams returned by metric queries (rate, count_over_time, etc.)
+    max_query_series: 500
+
+# Required for ${AWS_ACCESS_KEY_ID} / ${AWS_SECRET_ACCESS_KEY} substitution at runtime
+extraArgs:
+  config.expand-env: "true"
+
+# Inject credentials from the aws-credentials secret into all pods
+extraEnvFrom:
+  - secretRef:
+      name: aws-credentials
+
+# Disable scalable-mode components (not used in Distributed mode)
+backend:
+  replicas: 0
+read:
+  replicas: 0
+write:
+  replicas: 0
+
+# Core microservice components
+ingester:
+  replicas: 1
+  zoneAwareReplication:
+    enabled: false
+
+distributor:
+  replicas: 1
+
+querier:
+  replicas: 1
+
+queryFrontend:
+  replicas: 1
+
+queryScheduler:
+  replicas: 1
+
+compactor:
+  replicas: 1
+
+indexGateway:
+  replicas: 1
+
+# Disabled — enable when needed
+chunksCache:
+  enabled: false
+
+# hogs a lot of memory
+resultsCache:
+  enabled: false
+
+ruler:
+  enabled: false
+
+bloomCompactor:
+  enabled: false
+
+bloomGateway:
+  enabled: false

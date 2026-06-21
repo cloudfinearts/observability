@@ -1,0 +1,4 @@
+# kind's kubelet serving certs aren't signed by the cluster CA, so the
+# metrics-server can't verify them — skip TLS verification on the kubelet path.
+args:
+  - --kubelet-insecure-tls

@@ -1,0 +1,35 @@
+storage:
+  trace:
+    backend: s3
+    s3:
+      region: eu-central-1
+      access_key: ${AWS_ACCESS_KEY_ID}
+      secret_key: ${AWS_SECRET_ACCESS_KEY}
+      bucket: tempo-traces
+
+# Inject credentials from the aws-credentials secret into all pods
+extraEnvFrom:
+  - secretRef:
+      name: aws-credentials
+
+# Core microservice components
+distributor:
+  replicas: 1
+
+ingester:
+  replicas: 1
+  config:
+    replication_factor: 1
+
+querier:
+  replicas: 1
+
+queryFrontend:
+  replicas: 1
+
+compactor:
+  replicas: 1
+
+# Disabled — enable when needed
+metricsGenerator:
+  enabled: false

@@ -1,0 +1,3 @@
+# Helm values for grafana-operator
+# Ref: https://github.com/grafana/grafana-operator/tree/main/deploy/helm/grafana-operator
+namespaceScope: false   # watch all namespaces (set true to restrict to monitoring)
