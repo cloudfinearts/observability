@@ -1,0 +1,25 @@
+prometheus:
+  prometheusSpec:
+    # Accept metrics pushed by the OpenTelemetry Collector via remote write.
+    enableRemoteWriteReceiver: true
+
+    # Discover ServiceMonitors/PodMonitors/PrometheusRules from any release
+    # (e.g. the Loki monitoring resources), not just this one.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+
+grafana:
+  # not that useful dashboard
+  defaultDashboardsEnabled: true
+
+  # Grafana Logs Drilldown: queryless Loki log exploration that auto-discovers labels
+  plugins:
+    - grafana-lokiexplore-app
+
+  additionalDataSources:
+    - name: Loki
+      type: loki
+      access: proxy
+      url: http://loki-gateway.monitoring.svc.cluster.local
+      isDefault: false

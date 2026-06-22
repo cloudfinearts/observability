@@ -1,0 +1,58 @@
+#   logs    : filelog (container logs) -> Loki OTLP endpoint
+#   metrics : kubeletstats + hostmetrics -> Prometheus remote write
+
+mode: daemonset
+
+image:
+  repository: otel/opentelemetry-collector-contrib
+
+# run on control-plane
+tolerations:
+  - operator: Exists
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+presets:
+  logsCollection:
+    enabled: true
+  kubernetesAttributes:
+    enabled: true
+  kubeletMetrics:
+    enabled: true
+  hostMetrics:
+    enabled: true
+
+config:
+  receivers:
+    # kind's kubelet serving cert has no IP SANs, so TLS verification fails.
+    kubeletstats:
+      insecure_skip_verify: true
+
+  exporters:
+    otlphttp/loki:
+      logs_endpoint: http://loki-gateway.monitoring.svc.cluster.local/otlp/v1/logs
+      # addded resilience for suspending laptop - 0 live replicas error
+      retry_on_failure:
+        enabled: true
+        initial_interval: 5s
+        max_interval: 30s
+        max_elapsed_time: 0
+      sending_queue:
+        enabled: true
+        num_consumers: 10
+        queue_size: 10000
+    prometheusremotewrite:
+      endpoint: http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090/api/v1/write
+
+  service:
+    pipelines:
+      logs:
+        exporters: [otlphttp/loki]
+      metrics:
+        exporters: [prometheusremotewrite]

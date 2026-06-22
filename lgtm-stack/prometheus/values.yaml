@@ -4,7 +4,7 @@ alertmanager:
 prometheus-pushgateway:
   enabled: false
 
-# k8s cluster metrics
+# scraped by chart's provided jobs
 kube-state-metrics:
   enabled: true
 
@@ -21,48 +21,32 @@ server:
     scrape_interval: 30s
     evaluation_interval: 30s
 
-  # prom includes default scrape jobs (prom, k8s cluster)
-  extraScrapeConfigs: |
-    - job_name: loki
-      static_configs:
-        - targets:
-            - loki-distributor.monitoring.svc.cluster.local:3100
-            - loki-ingester.monitoring.svc.cluster.local:3100
-            - loki-querier.monitoring.svc.cluster.local:3100
-            - loki-query-frontend.monitoring.svc.cluster.local:3100
-            - loki-compactor.monitoring.svc.cluster.local:3100
-      relabel_configs:
-        - source_labels: [__address__]
-          regex: '([^.]+)\..*'
-          target_label: component
-          replacement: '$1'
+extraScrapeConfigs: |
+  - job_name: loki
+    static_configs:
+      - targets:
+          - loki-distributor.monitoring.svc.cluster.local:3100
+          - loki-ingester.monitoring.svc.cluster.local:3100
+          - loki-querier.monitoring.svc.cluster.local:3100
+          - loki-query-frontend.monitoring.svc.cluster.local:3100
+          - loki-compactor.monitoring.svc.cluster.local:3100
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: '([^.]+)\..*'
+        target_label: component
+        replacement: '$1'
 
-    - job_name: mimir
-      static_configs:
-        - targets:
-            - mimir-distributor.monitoring.svc.cluster.local:8080
-            - mimir-ingester.monitoring.svc.cluster.local:8080
-            - mimir-querier.monitoring.svc.cluster.local:8080
-            - mimir-query-frontend.monitoring.svc.cluster.local:8080
-            - mimir-store-gateway.monitoring.svc.cluster.local:8080
-            - mimir-compactor.monitoring.svc.cluster.local:8080
-      relabel_configs:
-        - source_labels: [__address__]
-          regex: '([^.]+)\..*'
-          target_label: component
-          replacement: '$1'
-
-    - job_name: kube-state-metrics
-      static_configs:
-        - targets:
-            - kube-state-metrics.monitoring.svc.cluster.local:8080
-
-    - job_name: node-exporter
-      kubernetes_sd_configs:
-        - role: pod
-      relabel_configs:
-        - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
-          regex: prometheus-node-exporter
-          action: keep
-        - source_labels: [__meta_kubernetes_pod_node_name]
-          target_label: node
+  - job_name: mimir
+    static_configs:
+      - targets:
+          - mimir-distributor.monitoring.svc.cluster.local:8080
+          - mimir-ingester.monitoring.svc.cluster.local:8080
+          - mimir-querier.monitoring.svc.cluster.local:8080
+          - mimir-query-frontend.monitoring.svc.cluster.local:8080
+          - mimir-store-gateway.monitoring.svc.cluster.local:8080
+          - mimir-compactor.monitoring.svc.cluster.local:8080
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: '([^.]+)\..*'
+        target_label: component
+        replacement: '$1'

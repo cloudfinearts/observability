@@ -1,0 +1,131 @@
+deploymentMode: SingleBinary
+
+loki:
+  auth_enabled: false
+
+  commonConfig:
+    replication_factor: 1
+
+  schemaConfig:
+    configs:
+      - from: "2024-04-01"
+        store: tsdb
+        object_store: filesystem
+        schema: v13
+        index:
+          prefix: index_
+          period: 24h
+
+  storage:
+    type: filesystem
+
+  limits_config:
+    # Required for the native OTLP ingest endpoint used by the OTel Collector.
+    allow_structured_metadata: true
+    retention_period: 24h
+    # Logs Drilldown prerequisites
+    volume_enabled: true
+    discover_log_levels: true
+
+  # Logs Drilldown's Patterns tab works.
+  pattern_ingester:
+    enabled: true
+
+  # entry too far error when collector flushes logs after suspend
+  # accepted range is max_chunk_age/2
+  ingester:
+    max_chunk_age: 6h
+
+singleBinary:
+  replicas: 1
+
+# Disable the scalable / SSD components — single binary handles everything.
+read:
+  replicas: 0
+write:
+  replicas: 0
+backend:
+  replicas: 0
+
+# Trim optional extras for a quiet test cluster.
+chunksCache:
+  enabled: false
+resultsCache:
+  enabled: false
+lokiCanary:
+  enabled: false
+test:
+  enabled: false
+
+# nginx gateway fronts push (/otlp) and query endpoints on port 80.
+gateway:
+  enabled: true
+
+# Official Loki monitoring (loki-mixin): ship the operational dashboards
+# (Loki Operational, Reads, Writes, Chunks, Retention, ...) as grafana_dashboard
+# configmaps that the kube-prometheus-stack Grafana sidecar imports
+monitoring:
+  dashboards:
+    enabled: true
+  # created scrape job fails in single binary mode on label mismatch
+  # mixins only for SSD and microserivces
+  serviceMonitor:
+    enabled: false
+    metricsInstance:
+      enabled: false
+  rules:
+    enabled: true
+
+# custom ServiceMonitor, targets single binary deployment, but provides jobs for SSD deployment bundled by default with the chart
+extraObjects:
+  - |
+    apiVersion: monitoring.coreos.com/v1
+    kind: ServiceMonitor
+    metadata:
+      name: {{ include "loki.fullname" $ }}-single-binary-roles
+      namespace: {{ include "loki.namespace" $ }}
+      labels:
+        {{- include "loki.labels" $ | nindent 8 }}
+    spec:
+      namespaceSelector:
+        matchNames:
+          - {{ include "loki.namespace" $ }}
+      selector:
+        matchLabels:
+          {{- include "loki.selectorLabels" $ | nindent 10 }}
+        matchExpressions:
+          - key: prometheus.io/service-monitor
+            operator: NotIn
+            values:
+              - "false"
+      endpoints:
+        - port: http-metrics
+          path: /metrics
+          interval: 15s
+          relabelings:
+            - action: replace
+              targetLabel: job
+              replacement: {{ include "loki.namespace" $ }}/loki-write
+            - action: replace
+              targetLabel: cluster
+              replacement: {{ include "loki.clusterLabel" $ }}
+        - port: http-metrics
+          path: /metrics
+          interval: 15s
+          relabelings:
+            - action: replace
+              targetLabel: job
+              replacement: {{ include "loki.namespace" $ }}/loki-read
+            - action: replace
+              targetLabel: cluster
+              replacement: {{ include "loki.clusterLabel" $ }}
+        - port: http-metrics
+          path: /metrics
+          interval: 15s
+          relabelings:
+            - action: replace
+              targetLabel: job
+              replacement: {{ include "loki.namespace" $ }}/loki-backend
+            - action: replace
+              targetLabel: cluster
+              replacement: {{ include "loki.clusterLabel" $ }}
