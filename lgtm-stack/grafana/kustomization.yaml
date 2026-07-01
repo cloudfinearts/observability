@@ -1,8 +1,23 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-resources:
-  - namespace.yaml
-  - grafana.yaml
-  - datasources
-  - dashboards
+namespace: monitoring
+
+configMapGenerator:
+  - name: grafana-datasources
+    files:
+      - datasources.yaml
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_datasource: "1"
+  - name: grafana-dashboards
+    files:
+      - dashboards/cluster-status.json
+      - dashboards/pod-status.json
+      # source https://github.com/grafana/loki/tree/main/production/loki-mixin-compiled
+      - dashboards/loki-operational.json
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"

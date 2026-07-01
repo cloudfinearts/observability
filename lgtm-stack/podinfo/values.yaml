@@ -1,0 +1,11 @@
+replicaCount: 1
+logLevel: info
+
+serviceMonitor:
+  enabled: true
+  interval: 15s
+
+resources:
+  requests:
+    cpu: 1m
+    memory: 16Mi

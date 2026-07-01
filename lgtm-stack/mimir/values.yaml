@@ -31,6 +31,14 @@ global:
     - secretRef:
         name: aws-credentials
 
+metaMonitoring:
+  dashboards:
+    enabled: true
+  serviceMonitor:
+    enabled: true
+  prometheusRule:
+    enabled: true
+
 # Core microservice components
 ingester:
   replicas: 1

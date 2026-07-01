@@ -1,0 +1,18 @@
+adminUser: admin
+adminPassword: secret   # change before any non-local use
+
+# discover and load dashboards and datasources defined as config maps
+sidecar:
+  dashboards:
+    enabled: true
+    label: grafana_dashboard
+    labelValue: "1"
+    searchNamespace: ALL
+    # honor sidecar subdirectories as Grafana folders (e.g. Mimir Dashboards, Loki)
+    provider:
+      foldersFromFilesStructure: true
+  datasources:
+    enabled: true
+    label: grafana_datasource
+    labelValue: "1"
+    searchNamespace: ALL

@@ -80,7 +80,7 @@
           },
           "editorMode": "code",
           "exemplar": false,
-          "expr": "rate(container_cpu_usage_seconds_total{id=\"/\"}[1m])\n/ on(kubernetes_io_hostname) machine_cpu_cores",
+          "expr": "rate(container_cpu_usage_seconds_total{id=\"/\"}[1m])\n/ on(node) machine_cpu_cores",
           "instant": false,
           "legendFormat": "{{node}}",
           "range": true,

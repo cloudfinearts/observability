@@ -1,0 +1,114 @@
+# prometheus operator is available only as part of kube prom stack
+crds:
+  enabled: true
+
+# deploy separately to keep independent from metrics-only stack
+grafana:
+  enabled: false
+
+alertmanager:
+  enabled: false
+
+# defaults
+# kubeStateMetrics:
+#   enabled: true
+
+# nodeExporter:
+#   enabled: true
+
+# prometheusOperator:
+#   enabled: true
+
+prometheus:
+  prometheusSpec:
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+
+    scrapeInterval: 30s
+    evaluationInterval: 30s
+
+    # Local TSDB is only a short buffer; Mimir is the long-term store.
+    retention: 6h
+    remoteWrite:
+      - url: http://mimir-distributor.monitoring.svc.cluster.local:8080/api/v1/push
+        headers:
+          X-Scope-OrgID: anonymous
+
+kubelet:
+  enabled: true
+  serviceMonitor:
+    # copy existing relabeling, but preserve root cgroup id="/" for cluster status dashboard
+    cAdvisorMetricRelabelings:
+      - sourceLabels: [__name__]
+        action: drop
+        regex: container_cpu_(cfs_throttled_seconds_total|load_average_10s|system_seconds_total|user_seconds_total)
+      - sourceLabels: [__name__]
+        action: drop
+        regex: container_fs_(io_current|io_time_seconds_total|io_time_weighted_seconds_total|reads_merged_total|sector_reads_total|sector_writes_total|writes_merged_total)
+      - sourceLabels: [__name__]
+        action: drop
+        regex: container_memory_(mapped_file|swap)
+      - sourceLabels: [__name__]
+        action: drop
+        regex: container_(file_descriptors|tasks_state|threads_max)
+      - sourceLabels: [__name__, scope]
+        separator: ";"
+        action: drop
+        regex: container_memory_failures_total;hierarchy
+      - sourceLabels: [__name__, interface]
+        separator: ";"
+        action: drop
+        regex: container_network_.*;(cali|cilium|cni|lxc|nodelocaldns|tunl).*
+      - sourceLabels: [__name__]
+        action: drop
+        regex: container_spec.*
+      - sourceLabels: [id, pod]
+        separator: ";"
+        action: drop
+        regex: ..+;
+
+additionalPrometheusRulesMap:
+  # source https://github.com/grafana/loki/tree/main/production/loki-mixin-compiled
+  # required by loki operational dashboard
+  loki-mixin:
+    groups:
+      - name: loki_mixin_rules
+        rules:
+          - record: cluster_job:loki_request_duration_seconds:99quantile
+            expr: histogram_quantile(0.99, sum(rate(loki_request_duration_seconds_bucket[1m])) by (le, cluster, job))
+          - record: cluster_job:loki_request_duration_seconds:50quantile
+            expr: histogram_quantile(0.50, sum(rate(loki_request_duration_seconds_bucket[1m])) by (le, cluster, job))
+          - record: cluster_job:loki_request_duration_seconds:avg
+            expr: sum(rate(loki_request_duration_seconds_sum[1m])) by (cluster, job) / sum(rate(loki_request_duration_seconds_count[1m])) by (cluster, job)
+          - record: cluster_job:loki_request_duration_seconds_bucket:sum_rate
+            expr: sum(rate(loki_request_duration_seconds_bucket[1m])) by (le, cluster, job)
+          - record: cluster_job:loki_request_duration_seconds_sum:sum_rate
+            expr: sum(rate(loki_request_duration_seconds_sum[1m])) by (cluster, job)
+          - record: cluster_job:loki_request_duration_seconds_count:sum_rate
+            expr: sum(rate(loki_request_duration_seconds_count[1m])) by (cluster, job)
+          - record: cluster_job_route:loki_request_duration_seconds:99quantile
+            expr: histogram_quantile(0.99, sum(rate(loki_request_duration_seconds_bucket[1m])) by (le, cluster, job, route))
+          - record: cluster_job_route:loki_request_duration_seconds:50quantile
+            expr: histogram_quantile(0.50, sum(rate(loki_request_duration_seconds_bucket[1m])) by (le, cluster, job, route))
+          - record: cluster_job_route:loki_request_duration_seconds:avg
+            expr: sum(rate(loki_request_duration_seconds_sum[1m])) by (cluster, job, route) / sum(rate(loki_request_duration_seconds_count[1m])) by (cluster, job, route)
+          - record: cluster_job_route:loki_request_duration_seconds_bucket:sum_rate
+            expr: sum(rate(loki_request_duration_seconds_bucket[1m])) by (le, cluster, job, route)
+          - record: cluster_job_route:loki_request_duration_seconds_sum:sum_rate
+            expr: sum(rate(loki_request_duration_seconds_sum[1m])) by (cluster, job, route)
+          - record: cluster_job_route:loki_request_duration_seconds_count:sum_rate
+            expr: sum(rate(loki_request_duration_seconds_count[1m])) by (cluster, job, route)
+          - record: cluster_namespace_job_route:loki_request_duration_seconds:99quantile
+            expr: histogram_quantile(0.99, sum(rate(loki_request_duration_seconds_bucket[1m])) by (le, cluster, namespace, job, route))
+          - record: cluster_namespace_job_route:loki_request_duration_seconds:50quantile
+            expr: histogram_quantile(0.50, sum(rate(loki_request_duration_seconds_bucket[1m])) by (le, cluster, namespace, job, route))
+          - record: cluster_namespace_job_route:loki_request_duration_seconds:avg
+            expr: sum(rate(loki_request_duration_seconds_sum[1m])) by (cluster, namespace, job, route) / sum(rate(loki_request_duration_seconds_count[1m])) by (cluster, namespace, job, route)
+          - record: cluster_namespace_job_route:loki_request_duration_seconds_bucket:sum_rate
+            expr: sum(rate(loki_request_duration_seconds_bucket[1m])) by (le, cluster, namespace, job, route)
+          - record: cluster_namespace_job_route:loki_request_duration_seconds_sum:sum_rate
+            expr: sum(rate(loki_request_duration_seconds_sum[1m])) by (cluster, namespace, job, route)
+          - record: cluster_namespace_job_route:loki_request_duration_seconds_count:sum_rate
+            expr: sum(rate(loki_request_duration_seconds_count[1m])) by (cluster, namespace, job, route)

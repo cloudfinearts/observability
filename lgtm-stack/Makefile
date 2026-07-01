@@ -1,7 +1,6 @@
 SHELL := /bin/bash
 
 CLUSTER_NAME     ?= lgtm
-OPERATOR_VERSION ?= v5.15.1
 NAMESPACE        ?= monitoring
 
 # kind uses podman on this machine
@@ -10,10 +9,11 @@ export KIND_EXPERIMENTAL_PROVIDER = podman
 KUBECTL = kubectl --context kind-$(CLUSTER_NAME)
 HELM    = helm --kube-context kind-$(CLUSTER_NAME)
 
-.PHONY: all cluster operator grafana eso eso-secret stack collectors metrics-server destroy
+.PHONY: all cluster grafana eso eso-secret stack collectors metrics-server destroy \
+        demo podinfo podinfo-load otel-demo loki-dashboards
 
 ## Bootstrap everything in order
-all: cluster operator grafana stack collectors metrics-server
+all: cluster grafana collectors stack metrics-server
 
 ## Create the kind cluster (skips if it already exists)
 cluster:
@@ -25,19 +25,18 @@ cluster:
 	    --config kind/cluster.yaml; \
 	fi
 
-## Install the Grafana Operator via Helm (OCI registry)
-operator:
-	$(HELM) upgrade --install grafana-operator \
-	  oci://ghcr.io/grafana/helm-charts/grafana-operator \
-	  --version $(OPERATOR_VERSION) \
+# Operator is preferable only when running multiple instances and leveraging many Grafana CRDs
+# Operator does not provide sidecar to auto-discover dashboards and datasources
+grafana:
+	$(HELM) upgrade --install grafana oci://ghcr.io/grafana-community/helm-charts/grafana \
 	  --namespace $(NAMESPACE) \
 	  --create-namespace \
-	  --values grafana/operator-values.yaml \
+	  --values grafana/values.yaml \
+	  --timeout 10m \
 	  --wait
 
-## Deploy the Grafana instance, datasources, and dashboards
-grafana:
-	$(KUBECTL) apply -k grafana/
+	# loki dashboards exceed last-applied-config limit, SSA tracks ownership in managedFields
+	$(KUBECTL) apply --server-side --force-conflicts -k grafana/
 
 ## Create the ESO bootstrap secret holding the static IAM keys ESO uses to
 ## authenticate to AWS Secrets Manager (skips if it already exists)
@@ -99,9 +98,11 @@ collectors:
 	  --values fluent-bit/values.yaml \
 	  --wait
 
-	$(HELM) upgrade --install prometheus prometheus/prometheus \
+# using operator to support e.g. loki chart providing ServiceMonitor for scrape targets
+# treat as metrics stack 
+	$(HELM) upgrade --install kube-prometheus-stack prometheus/kube-prometheus-stack \
 	  --namespace $(NAMESPACE) \
-	  --values prometheus/values.yaml \
+	  --values kube-prometheus-stack/values.yaml \
 	  --wait
 
 # enable kubectl top and HPA
@@ -112,6 +113,30 @@ metrics-server:
 	  --namespace kube-system \
 	  --values metrics-server/values.yaml \
 	  --wait
+
+podinfo:
+	$(HELM) upgrade --install backend oci://ghcr.io/stefanprodan/charts/podinfo \
+	  --namespace demo-app \
+	  --values podinfo/values.yaml \
+	  --values podinfo/backend-values.yaml \
+	  --create-namespace \
+	  --wait
+	$(HELM) upgrade --install frontend oci://ghcr.io/stefanprodan/charts/podinfo \
+	  --namespace demo-app \
+	  --values podinfo/values.yaml \
+	  --values podinfo/frontend-values.yaml \
+	  --wait
+
+podinfo-load:
+	$(KUBECTL) run podinfo-load --rm -i --restart=Never --image=curlimages/curl -n $(NAMESPACE) -- \
+	  sh -c 'while true; do \
+	    curl -s -o /dev/null -XPOST http://frontend-podinfo.$(NAMESPACE):9898/echo -d load; \
+	    curl -s -o /dev/null -XPOST http://backend-podinfo.$(NAMESPACE):9898/cache/k -d v; \
+	    curl -s -o /dev/null http://backend-podinfo.$(NAMESPACE):9898/cache/k; \
+	    for p in delay/0 delay/1 status/200 status/200 status/404 status/500; do \
+	      curl -s -o /dev/null http://frontend-podinfo.$(NAMESPACE):9898/$$p; \
+	    done; \
+	  done'
 
 ## Tear down the cluster entirely
 destroy:

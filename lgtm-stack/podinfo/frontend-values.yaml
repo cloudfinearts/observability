@@ -1,0 +1,3 @@
+
+# POST to /echo is proxied to backend
+backend: http://backend-podinfo:9898/echo

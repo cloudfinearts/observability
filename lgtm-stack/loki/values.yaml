@@ -32,6 +32,27 @@ loki:
     # Caps unique streams returned by metric queries (rate, count_over_time, etc.)
     max_query_series: 500
 
+# broken - dashboards assume SSD deployment, wait for SSD removal
+# mixin are a hassle with a lack of documentation
+monitoring:
+  dashboards:
+    enabled: false
+  rules:
+    enabled: false
+  # create Prometheus CRDs
+  serviceMonitor:
+    enabled: true
+    # loki-mixin expects job=<ns>/<bare-component>, whereas helm adds a prefix loki
+    # update the label at scrape time
+    metricRelabelings:
+      - sourceLabels: [job]
+        regex: '(.*)/loki-(.*)'
+        replacement: '$1/$2'
+        targetLabel: job
+        action: replace
+    metricsInstance:
+      enabled: false
+
 # Required for ${AWS_ACCESS_KEY_ID} / ${AWS_SECRET_ACCESS_KEY} substitution at runtime
 extraArgs:
   config.expand-env: "true"
