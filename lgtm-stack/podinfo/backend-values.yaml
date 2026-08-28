@@ -1,6 +1,6 @@
 
 # enable redis for caching requests
-redis:
-  enabled: true
+# redis:
+#   enabled: true
 
-cache: tcp://backend-podinfo-redis:6379
+# cache: tcp://backend-podinfo-redis:6379

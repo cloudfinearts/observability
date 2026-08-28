@@ -7,7 +7,7 @@ grafana:
   enabled: false
 
 alertmanager:
-  enabled: false
+  enabled: true
 
 # defaults
 # kubeStateMetrics:
@@ -112,3 +112,23 @@ additionalPrometheusRulesMap:
             expr: sum(rate(loki_request_duration_seconds_sum[1m])) by (cluster, namespace, job, route)
           - record: cluster_namespace_job_route:loki_request_duration_seconds_count:sum_rate
             expr: sum(rate(loki_request_duration_seconds_count[1m])) by (cluster, namespace, job, route)
+  alerts:
+    groups:
+      - name: monitoring-alerts
+        rules:
+          - alert: LokiPodRestarting
+            expr: sum(increase(kube_pod_container_status_restarts_total{pod=~"loki.+"}[15m])) by (namespace, pod) > 1
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: Pod {{ $labels.namespace }}/{{ $labels.pod }} is restarting repeteadly
+              description: Pod {{ $labels.namespace }}/{{ $labels.pod }} had {{ $value | printf "%.1f" }} restarts.
+          - alert: MimirPodRestarting
+            expr: sum(increase(kube_pod_container_status_restarts_total{pod=~"mimir.+"}[15m])) by (namespace, pod) > 1
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: Pod {{ $labels.namespace }}/{{ $labels.pod }} is restarting repeteadly
+              description: Pod {{ $labels.namespace }}/{{ $labels.pod }} had {{ $value | printf "%.1f" }} restarts.

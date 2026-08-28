@@ -36,3 +36,14 @@ datasources:
         datasourceUid: loki
       serviceMap:
         datasourceUid: mimir
+
+  # show read-only alerts in Grafana Alerting
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
+    isDefault: false
+    jsonData:
+      manageAlerts: true
+      timeInterval: 30s

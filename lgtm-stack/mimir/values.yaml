@@ -25,6 +25,15 @@ mimir:
       max_fetched_series_per_query: 10000
       # Caps the number of chunks fetched per query
       max_fetched_chunks_per_query: 2000000
+      # Retention. Mimir keeps blocks forever unless this is set (unbounded S3 cost).
+      compactor_blocks_retention_period: 744h  # 31d
+      # Per-tenant ingestion guardrails (default ingestion_rate of 10k/s is often too low)
+      ingestion_rate: 100000          # samples/sec
+      ingestion_burst_size: 200000
+      # Cap active series per tenant — the primary defense against cardinality blowups
+      max_global_series_per_user: 150000
+      # Accept slightly out-of-order samples (common when >1 Prometheus replica remote-writes)
+      out_of_order_time_window: 5m
 
 global:
   extraEnvFrom:
@@ -62,10 +71,11 @@ store_gateway:
 compactor:
   replicas: 1
 
-# Disabled — enable when needed
 ruler:
   enabled: false
 
+# mimir can run own ruler + alertmanager for multi-tenancy and sharding (not supported by vanilla prom)
+# load rules via mimirtool or API, Prometheus CRDs not supported
 alertmanager:
   enabled: false
 

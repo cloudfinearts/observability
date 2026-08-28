@@ -15,6 +15,8 @@ configMapGenerator:
     files:
       - dashboards/cluster-status.json
       - dashboards/pod-status.json
+      - dashboards/high-value-metrics.json
+      - dashboards/service-logs.json
       # source https://github.com/grafana/loki/tree/main/production/loki-mixin-compiled
       - dashboards/loki-operational.json
     options:

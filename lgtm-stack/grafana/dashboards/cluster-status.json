@@ -248,7 +248,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum by (kubernetes_io_hostname) (container_memory_working_set_bytes{id=\"/\"}) / sum by (kubernetes_io_hostname) (machine_memory_bytes)",
+          "expr": "sum by (node) (container_memory_working_set_bytes{id=\"/\"}) / sum by (node) (machine_memory_bytes)",
           "instant": false,
           "legendFormat": "{{node}}",
           "range": true,
